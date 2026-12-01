@@ -1,0 +1,5 @@
+# Private real save data, logs and binaries: never commit
+game-data/
+temp-data/
+*.bin
+!testdata/**/*.bin
