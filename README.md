@@ -27,6 +27,13 @@ go test ./...
 scripts/build.sh          # Windows x64 binaries and SHA256SUMS in dist/
 ```
 
+The command-line tool can inspect saves without changing anything:
+
+```sh
+clicky-migrator scan                 # all saves under %APPDATA%\Karrot Games, most progressed first
+clicky-migrator inspect --fields FILE
+```
+
 Maintainers can run the golden tests against a private collection of real saves (never committed) with
 `CLICKY_PRIVATE_DATA=/path/to/temp-data go test ./...`.
 
