@@ -19,7 +19,8 @@ have stays exactly as it is: playtime, islands, perks, owned artifacts, reputati
 It can:
 
 - **repair** a full-game save that started in the demo,
-- **import** an untouched demo save directly into the full game (no manual copying),
+- **import** an untouched demo save directly into the full game, without manual copying (*experimental*: it does
+  the same as copying the save by hand and repairing it, but has had less testing in the game),
 - **check** your save after playing, and
 - **undo** any change by restoring a snapshot.
 

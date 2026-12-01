@@ -46,8 +46,8 @@ Before changing anything, it stores a complete snapshot of your save folders in 
 	SnapshotsLine     = "Snapshots made by this tool: %d."
 	NothingToDo       = "There is nothing to do. Your saves are fine."
 	RadioRepair       = "Repair my full-game save"
-	RadioImport       = "Import my demo save into the full game"
-	RadioImportOver   = "Import my demo save into the full game (replaces the current full-game save)"
+	RadioImport       = "Import my demo save into the full game (experimental)"
+	RadioImportOver   = "Import my demo save into the full game (experimental; replaces the current full-game save)"
 	RadioVerify       = "Check my save after playing"
 	RadioRollback     = "Restore a snapshot (undo a change)"
 	StaleWarning      = "Warning: %s has more playtime than your full-game save. Your full-game save may have been rolled back (for example by Steam Cloud)."
@@ -59,6 +59,8 @@ Before changing anything, it stores a complete snapshot of your save folders in 
 The repair adds the missing artifacts to the pool (%d → %d entries), with the same chances as in a new full game. Your owned artifacts, perks, islands and all other progress stay exactly as they are.`
 	ImportTitle   = "Import your demo save"
 	ImportContent = `Your demo save becomes your full-game save, with the missing full-game artifacts added to its artifact pool (%d → %d entries). Your demo save itself is not changed.
+
+Importing directly is new and experimental: it does the same as copying the demo save by hand and then repairing it, but it has not been tested in the game as much as the repair. Check your progress in the game afterwards; you can always restore the snapshot.
 
 The full game removes the demo-only achievements and adds its own as you play.`
 	ImportReplace      = "You already have a full-game save. Importing replaces it:\n\nCurrent full-game save:  %s\nDemo save:  %s\n\nThe current full-game save is stored in a snapshot first, so you can switch back."

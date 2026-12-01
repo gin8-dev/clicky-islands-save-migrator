@@ -5,7 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-First public release candidate (planned as v0.2.0).
+## [0.2.0] - 2026-12-01
+
+First public release.
+
+### Known limitations
+- Importing an untouched demo save directly is **experimental**: it does the same as copying the demo save by hand and
+  repairing it, but it has had less testing in the game than the repair. A snapshot is taken first, as always.
+- Tested with Clicky Islands 1.2.0 and save format `1_0_0` on Windows 11. Steam Cloud must be turned off by hand.
 
 ### Changed
 - Repairs now use a built-in reference (`internal/reference/data/clicky-islands-1.2.0.json`, 9.8 KB, game IDs and
@@ -77,3 +84,6 @@ First public release candidate (planned as v0.2.0).
 
 Experimental prototype (not publicly released): byte-pattern repair of the artifact pool and achievement definitions
 using a fresh full-game reference save, with native Windows dialogs.
+
+[Unreleased]: https://github.com/gin8-dev/clicky-islands-save-migrator/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/gin8-dev/clicky-islands-save-migrator/releases/tag/v0.2.0
