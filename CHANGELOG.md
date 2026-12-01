@@ -11,14 +11,23 @@ All notable changes to this project are documented here. The format follows
 - New structural migration engine (`internal/migrate`) replaces the byte-pattern prototype. On 300 random saves it
   produces byte-identical output to the prototype, and it reproduces both in-game-verified repairs from the built-in
   reference alone.
-- The interim Windows GUI uses the new engine and the built-in reference. It no longer asks for a reference save or
-  offers the achievement repair, and suggests saving the copy to Documents instead of the live save folder.
 - Reorganised the v0.1 prototype into the project layout: `cmd/clicky-migrator` (CLI), `cmd/clicky-migrator-gui`
   (Windows GUI), and `internal/` packages for migration, file I/O, GUI and build info.
 - The CLI now runs on every platform, uses a `repair` subcommand and reports errors instead of panicking.
 - The achievement repair is now opt-in in the CLI (`--add-missing-achievements`), because it has no in-game effect.
 
 ### Added
+- Windows wizard (`ClickyIslandsSaveMigrator.exe`) built on the native TaskDialog: welcome, detected saves and
+  actions (repair, demo import, check after playing, restore a snapshot), a plain-language report with expandable
+  details, a "before installing" page that shows live whether the game is running and only enables Install after
+  confirmation, a progress page, and result pages. It uses the same engine and safety checks as the CLI, runs one
+  instance at a time, needs no runtime, and opens the browser or Explorer only on explicit clicks.
+- The wizard flow (`internal/wizard`) is platform-independent and fully tested on Linux. The Windows renderer
+  (`internal/gui`) is tested end-to-end on Windows on an invisible desktop, driving the real dialog through a repair.
+- `--selftest` and `--selftest-ui-hidden` for CI: check that common controls v6 are active and that every kind of
+  page renders.
+- Windows resource writer (`internal/winres`, standard library only) and application manifest: common controls v6,
+  `asInvoker` (never asks for administrator rights), per-monitor DPI awareness, UTF-8.
 - Safe installation into the game's save folder (`internal/install`, CLI `repair --install` / `import-demo --install`):
   refuses while Clicky Islands runs (checked again right before writing), fingerprints source and target with SHA-256
   and re-checks them before the snapshot and before writing, takes a verified snapshot first, writes atomically,

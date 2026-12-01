@@ -3,8 +3,8 @@
 An unofficial, open-source Windows tool that moves **Clicky Islands** demo progress into the full game without losing
 content.
 
-> **Status: in development.** The current code is the experimental v0.1 prototype, reorganised into the final project
-> layout. Don't use it on your saves yet; the first public release will be v0.2.0.
+> **Status: in development.** The wizard and the command-line tool are feature-complete for the first release but
+> not yet released or tested by players. Don't use them on your saves yet; the first public release will be v0.2.0.
 
 ## The problem
 
