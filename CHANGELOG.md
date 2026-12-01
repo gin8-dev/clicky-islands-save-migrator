@@ -19,6 +19,21 @@ All notable changes to this project are documented here. The format follows
 - The achievement repair is now opt-in in the CLI (`--add-missing-achievements`), because it has no in-game effect.
 
 ### Added
+- Safe installation into the game's save folder (`internal/install`, CLI `repair --install` / `import-demo --install`):
+  refuses while Clicky Islands runs (checked again right before writing), fingerprints source and target with SHA-256
+  and re-checks them before the snapshot and before writing, takes a verified snapshot first, writes atomically,
+  reads the result back, and restores the previous save automatically if verification fails. A repair is refused if
+  a backup has more playtime than the live save (override: `--allow-older-live`). Importing over an existing full
+  save needs `--replace-existing`. Nothing is written without `--yes`.
+- Permanent snapshots (`internal/backup`) of the full game's `saves` and `saves_backup` folders and the demo's `saves`
+  folder in `Documents\Clicky Islands Save Migrator\Backups`, with a manifest of sizes, SHA-256 and playtimes. They
+  are assembled in a hidden folder and only become visible once complete and verified. CLI `snapshot`, `snapshots`.
+- `rollback`: restores the full game's folders from a snapshot (never the demo's), after snapshotting the current
+  state so the rollback can be undone.
+- `verify`: after playing, checks that the repair persisted, playtime moved forward and no artifact was lost
+  (detects Steam Cloud overwrites).
+- Game-process detection (`internal/procs`) via Toolhelp32 on Windows and `/proc` on Linux (Proton).
+- Shared user-facing instructions (`internal/texts`) for Steam Cloud and in-game checks.
 - Compatibility checks before any change: unknown artifacts (owned, in the pool or equipped), more pool copies than
   the game creates, schema problems. Unknown achievements only disable the optional achievement repair.
 - Every result is verified before it is returned: re-parsed, untouched fields byte-identical, owned artifacts and

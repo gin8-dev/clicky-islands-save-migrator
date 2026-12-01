@@ -36,6 +36,17 @@ clicky-migrator repair FILE             # dry run; add --out NEW.bin to write a 
 clicky-migrator import-demo DEMO.bin    # same for an untouched demo save
 ```
 
+Installing works like this (the GUI will do the same steps):
+
+```sh
+clicky-migrator repair --install LIVE_SAVE.bin        # shows the plan and the Steam Cloud instructions
+clicky-migrator repair --install --yes LIVE_SAVE.bin  # snapshot, re-check, install, verify
+clicky-migrator verify SNAPSHOT                       # after playing: did the repair persist?
+clicky-migrator rollback --yes SNAPSHOT               # undo (the current state is snapshotted first)
+```
+
+Snapshots are kept in `Documents\Clicky Islands Save Migrator\Backups` and are never deleted by the tool.
+
 The built-in reference data (`internal/reference/data/`) holds only game IDs, the number of copies of each artifact in
 a new game's pool, and default achievement statuses. Maintainers regenerate it from a fresh full-game save and a demo
 save with `go run ./internal/tools/genref`.

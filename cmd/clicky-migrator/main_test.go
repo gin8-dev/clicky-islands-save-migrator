@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gin8-dev/clicky-islands-save-migrator/internal/backup"
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/discover"
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/reference"
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/savetest"
@@ -131,5 +132,69 @@ func TestMigrateCommands(t *testing.T) {
 	}
 	if code, out := exec("scan", "--root", dir); code != 1 || !strings.Contains(out, "no Clicky Islands save folders") {
 		t.Fatalf("scan: %d\n%s", code, out)
+	}
+}
+
+func TestInstallLifecycle(t *testing.T) {
+	ref, err := reference.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, backups := t.TempDir(), t.TempDir()
+	live := filepath.Join(root, discover.FullGameDir, discover.SavesDir, "76561190000000001_full_save_game_1_0_0.bin")
+	if err := os.MkdirAll(filepath.Dir(live), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	orig := savetest.MustBuild(savetest.Options{TimePlayedSecs: 3600, Owned: ref.DemoArtifacts})
+	if err := os.WriteFile(live, orig, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(args ...string) (int, string) {
+		var out, errOut bytes.Buffer
+		code := run(args, &out, &errOut)
+		return code, out.String() + errOut.String()
+	}
+	if code, out := exec("repair", "--install", "--backup-dir", backups, live); code != 0 || !strings.Contains(out, "Nothing was written") || !strings.Contains(out, "Steam Cloud") {
+		t.Fatalf("plan: %d\n%s", code, out)
+	}
+	if b, _ := os.ReadFile(live); !bytes.Equal(b, orig) {
+		t.Fatal("written without --yes")
+	}
+	if code, out := exec("repair", "--yes", live); code != 2 || !strings.Contains(out, "need --install") {
+		t.Fatalf("--yes without --install: %d\n%s", code, out)
+	}
+	if code, out := exec("repair", "--install", "--out", "x.bin", live); code != 2 {
+		t.Fatalf("--install with --out: %d\n%s", code, out)
+	}
+
+	code, out := exec("repair", "--install", "--yes", "--backup-dir", backups, live)
+	if code != 0 || !strings.Contains(out, "Installed and verified") {
+		t.Fatalf("install: %d\n%s", code, out)
+	}
+	snaps, _, _ := backup.List(backups)
+	if len(snaps) != 1 {
+		t.Fatalf("snapshots: %v", snaps)
+	}
+	name := snaps[0].Name
+	if code, out := exec("snapshots", "--backup-dir", backups); code != 0 || !strings.Contains(out, name) || !strings.Contains(out, "followed by a repair install") {
+		t.Fatalf("snapshots: %d\n%s", code, out)
+	}
+	if code, out := exec("verify", "--backup-dir", backups, name); code != 0 || !strings.Contains(out, "Not played yet") {
+		t.Fatalf("verify: %d\n%s", code, out)
+	}
+	if code, out := exec("repair", "--install", "--yes", "--backup-dir", backups, live); code != 0 || !strings.Contains(out, "Nothing to do") {
+		t.Fatalf("second install: %d\n%s", code, out)
+	}
+	if code, out := exec("rollback", "--backup-dir", backups, name); code != 0 || !strings.Contains(out, "Nothing was changed") {
+		t.Fatalf("rollback plan: %d\n%s", code, out)
+	}
+	if code, out := exec("rollback", "--yes", "--backup-dir", backups, name); code != 0 || !strings.Contains(out, "Rolled back and verified") {
+		t.Fatalf("rollback: %d\n%s", code, out)
+	}
+	if b, _ := os.ReadFile(live); !bytes.Equal(b, orig) {
+		t.Fatal("rollback did not restore the original")
+	}
+	if code, out := exec("verify", "--backup-dir", backups, name); code != 1 || !strings.Contains(out, "PROBLEM") {
+		t.Fatalf("verify after rollback should report the lost repair: %d\n%s", code, out)
 	}
 }
