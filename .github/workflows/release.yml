@@ -1,0 +1,64 @@
+name: Release
+
+# Push a tag like v0.2.0 to build, test and attest the Windows binaries and create a DRAFT
+# GitHub release. Review the draft, then publish it by hand. See docs/releasing.md.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write      # create the draft release
+  id-token: write      # build provenance
+  attestations: write  # build provenance
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test ./...
+      - name: Build
+        shell: bash
+        run: scripts/build.sh "$GITHUB_REF_NAME"
+      - name: Self-test the GUI binary
+        shell: pwsh
+        run: |
+          foreach ($arg in '--selftest', '--selftest-ui-hidden') {
+            $p = Start-Process dist/ClickyIslandsSaveMigrator.exe -ArgumentList $arg -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "$arg failed with exit code $($p.ExitCode)" }
+          }
+      - name: Release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "CHANGELOG.md has no section for $version"; exit 1; fi
+          cat >> notes.md <<'NOTES'
+
+          ---
+          **Unofficial tool, not affiliated with Karrot Games.** The executables are not code-signed, so Windows
+          SmartScreen may warn about them; see the README for why and how to verify the download
+          (`SHA256SUMS` and `gh attestation verify`).
+          NOTES
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/ClickyIslandsSaveMigrator.exe
+            dist/clicky-migrator.exe
+      - name: Create draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in v0.*|*-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --draft $prerelease \
+            --title "Clicky Islands Save Migrator $GITHUB_REF_NAME" --notes-file notes.md \
+            dist/ClickyIslandsSaveMigrator.exe dist/clicky-migrator.exe dist/SHA256SUMS

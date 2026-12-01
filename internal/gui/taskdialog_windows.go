@@ -16,6 +16,9 @@ import (
 )
 
 var (
+	procLoadImage          = user32.NewProc("LoadImageW")
+	procGetSystemMetrics   = user32.NewProc("GetSystemMetrics")
+	procGetModuleHandle    = kernel32.NewProc("GetModuleHandleW")
 	comctl32               = syscall.NewLazyDLL("comctl32.dll")
 	procTaskDialogIndirect = comctl32.NewProc("TaskDialogIndirect")
 	procSendMessage        = user32.NewProc("SendMessageW")
@@ -127,6 +130,19 @@ func iconOf(i wizard.Icon) uintptr {
 		return iconShld
 	}
 	return 0
+}
+
+// setWindowIcon gives the dialog the application icon (resource group 1) in the title bar and
+// taskbar; TaskDialog otherwise shows a generic one.
+func setWindowIcon(hwnd uintptr) {
+	const imageIcon, wmSetIcon, iconSmall, iconBig, smCxIcon, smCxSmIcon = 1, 0x80, 0, 1, 11, 49
+	module, _, _ := procGetModuleHandle.Call(0)
+	for _, which := range [][2]uintptr{{iconSmall, smCxSmIcon}, {iconBig, smCxIcon}} {
+		size, _, _ := procGetSystemMetrics.Call(which[1])
+		if icon, _, _ := procLoadImage.Call(module, 1, imageIcon, size, size, 0); icon != 0 {
+			procSendMessage.Call(hwnd, wmSetIcon, which[0], icon)
+		}
+	}
 }
 
 // renderer shows wizard pages in a single TaskDialog, navigating between pages.
@@ -267,6 +283,9 @@ func (r *renderer) notify(hwnd, msg, wparam, lparam, _ uintptr) (ret uintptr) {
 	}
 	switch msg {
 	case tdnCreated, tdnNavigated:
+		if msg == tdnCreated {
+			setWindowIcon(hwnd)
+		}
 		r.in = r.page.InitialInput()
 		r.refreshButtons()
 		if r.page.Busy {

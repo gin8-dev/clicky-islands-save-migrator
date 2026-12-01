@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"debug/pe"
 	"encoding/binary"
+	"image"
 	"testing"
 )
 
@@ -77,5 +78,67 @@ func TestBuildCOFFRejects(t *testing.T) {
 	r := Resource{Type: TypeManifest, ID: 1, Data: []byte("x")}
 	if _, err := BuildCOFF([]Resource{r, r}); err == nil {
 		t.Error("accepted duplicates")
+	}
+}
+
+func TestIconRoundTrip(t *testing.T) {
+	imgs := []image.Image{image.NewRGBA(image.Rect(0, 0, 16, 16)), image.NewRGBA(image.Rect(0, 0, 256, 256))}
+	ico, err := EncodeICO(imgs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := IconResources(ico, 1, 1)
+	if err != nil || len(res) != 3 {
+		t.Fatalf("%v %d", err, len(res))
+	}
+	group := res[2].Data
+	if res[2].Type != TypeGroupIcon || len(group) != 6+14*2 || group[6] != 16 || group[6+14] != 0 {
+		t.Fatalf("group %v", group)
+	}
+	if binary.LittleEndian.Uint16(group[6+12:]) != 1 || binary.LittleEndian.Uint16(group[6+14+12:]) != 2 {
+		t.Fatal("group entries do not reference the icon IDs")
+	}
+	if !bytes.HasPrefix(res[1].Data, []byte("\x89PNG")) {
+		t.Fatal("icon image is not PNG")
+	}
+	for _, bad := range [][]byte{nil, []byte("GIF89a"), ico[:20]} {
+		if _, err := IconResources(bad, 1, 1); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	if _, err := EncodeICO([]image.Image{image.NewRGBA(image.Rect(0, 0, 300, 300))}); err == nil {
+		t.Error("accepted 300 px icon")
+	}
+}
+
+func TestParseVersion(t *testing.T) {
+	for in, want := range map[string][4]uint16{
+		"v0.2.0": {0, 2, 0, 0}, "1.2.3.4": {1, 2, 3, 4}, "0.2.0-rc.1": {0, 2, 0, 0}, "dev": {}, "v1.x": {1, 0, 0, 0},
+	} {
+		if got := ParseVersion(in); got != want {
+			t.Errorf("%q: %v", in, got)
+		}
+	}
+}
+
+func TestVersionInfo(t *testing.T) {
+	b, err := VersionInfo{Version: [4]uint16{0, 2, 0, 0}, Strings: map[string]string{"ProductName": "Test", "FileVersion": "0.2.0"}}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	le := binary.LittleEndian
+	if int(le.Uint16(b)) != len(b) || le.Uint16(b[2:]) != 52 || len(b)%4 != 0 {
+		t.Fatalf("header: len %d/%d value %d", le.Uint16(b), len(b), le.Uint16(b[2:]))
+	}
+	// "VS_VERSION_INFO" key (UTF-16) is followed, 32-bit aligned, by the fixed info signature.
+	keyEnd := 6 + 2*len("VS_VERSION_INFO\x00")
+	fixed := (keyEnd + 3) &^ 3
+	if le.Uint32(b[fixed:]) != 0xFEEF04BD || le.Uint32(b[fixed+8:]) != 0x00000002 {
+		t.Fatalf("fixed info %x", b[fixed:fixed+16])
+	}
+	for _, s := range []string{"ProductName", "Test", "StringFileInfo", "040904B0", "Translation"} {
+		if !bytes.Contains(b, utf16z(s)) {
+			t.Errorf("missing %q", s)
+		}
 	}
 }

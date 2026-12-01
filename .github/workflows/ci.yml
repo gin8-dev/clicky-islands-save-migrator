@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then echo "Not gofmt-ed:"; echo "$unformatted"; exit 1; fi
+      - name: Generated Windows resources are up to date
+        run: |
+          go generate ./...
+          git diff --exit-code
+      - name: Vet (Linux and Windows)
+        run: |
+          go vet ./...
+          GOOS=windows go vet ./...
+      - name: Test
+        run: go test ./...
+      - name: Fuzz (short)
+        run: |
+          go test ./internal/variant -run '^$' -fuzz '^FuzzDecode$' -fuzztime 30s
+          go test ./internal/variant -run '^$' -fuzz '^FuzzParseFile$' -fuzztime 30s
+          go test ./internal/save -run '^$' -fuzz '^FuzzParse$' -fuzztime 30s
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test (includes the GUI on an invisible desktop)
+        run: go test ./...
+      - name: Build
+        shell: bash
+        run: scripts/build.sh "ci-${GITHUB_SHA::7}"
+      - name: Self-test the GUI binary
+        shell: pwsh
+        run: |
+          foreach ($arg in '--selftest', '--selftest-ui-hidden') {
+            $p = Start-Process dist/ClickyIslandsSaveMigrator.exe -ArgumentList $arg -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "$arg failed with exit code $($p.ExitCode)" }
+          }
+          dist/clicky-migrator.exe version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-binaries
+          path: dist/
+          retention-days: 14
