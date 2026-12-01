@@ -95,7 +95,7 @@ func appendValue(b []byte, v Value, depth int) ([]byte, error) {
 			b = binary.LittleEndian.AppendUint64(b, math.Float64bits(v.Float))
 		} else {
 			f := float32(v.Float)
-			if float64(f) != v.Float && !math.IsNaN(v.Float) {
+			if float64(f) != v.Float { // also rejects NaN, which Godot always stores in 64 bits
 				return nil, fmt.Errorf("float %v is not exactly representable in 32 bits", v.Float)
 			}
 			b = appendU32(b, math.Float32bits(f))

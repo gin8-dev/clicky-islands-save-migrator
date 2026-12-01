@@ -181,7 +181,14 @@ func (d *decoder) value(p int, keep bool, depth int) (Value, int, error) {
 			if err != nil {
 				return Value{}, p, err
 			}
-			v.Float = float64(math.Float32frombits(x))
+			f := math.Float32frombits(x)
+			if f != f {
+				// Godot stores a float in 32 bits only if that is exact, which is never true for
+				// NaN. Converting to float64 and back would also turn a signalling NaN quiet, so
+				// such a value could not be written back unchanged.
+				return Value{}, p, errAt(p, "NaN stored as a 32-bit float")
+			}
+			v.Float = float64(f)
 			p += 4
 		}
 	case String, StringName:

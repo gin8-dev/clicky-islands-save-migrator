@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 )
@@ -119,6 +120,8 @@ func TestMalformed(t *testing.T) {
 		"truncated int":            hx("02000000 0100"),
 		"truncated int64":          hx("02000100 01000000"),
 		"bool 2":                   cat(u32(1), u32(2)),
+		"float32 quiet NaN":        cat(u32(3), hx("0000c07f")),
+		"float32 signalling NaN":   cat(u32(3), hx("303080ff")), // found by FuzzDecode
 		"flag on bool":             cat(u32(1|flag64), u32(1)),
 		"unknown header bits":      cat(u32(2|1<<20), u32(1)),
 		"string longer than data":  cat(u32(4), u32(100), hx("61000000")),
@@ -158,6 +161,28 @@ func TestMalformed(t *testing.T) {
 	}
 }
 
+// Godot stores NaN as a 64-bit float. Every NaN bit pattern, signalling ones included, must survive
+// a round trip unchanged.
+func TestFloat64NaNRoundTrip(t *testing.T) {
+	for _, bits := range []string{"000000000000f87f", "010000000000f0ff", "efbeadde0000f07f"} {
+		in := cat(u32(3|flag64), hx(bits))
+		v, err := Decode(in)
+		if err != nil {
+			t.Fatalf("%s: %v", bits, err)
+		}
+		if !math.IsNaN(v.Float) {
+			t.Fatalf("%s: decoded as %v", bits, v.Float)
+		}
+		out, err := Encode(v)
+		if err != nil {
+			t.Fatalf("%s: %v", bits, err)
+		}
+		if !bytes.Equal(out, in) {
+			t.Errorf("round trip differs:\n in % x\nout % x", in, out)
+		}
+	}
+}
+
 // Every proper prefix of a valid encoding must be rejected (never panic, never accepted).
 func TestTruncationEverywhere(t *testing.T) {
 	file := sampleFile(t)
@@ -177,6 +202,7 @@ func TestEncodeRejectsInvalidValues(t *testing.T) {
 	cases := map[string]Value{
 		"narrow int overflow": {Type: Int, Int: 1 << 40},
 		"inexact float32":     {Type: Float, Float: 0.1},
+		"float32 NaN":         {Type: Float, Float: math.NaN()},
 		"wide bool":           {Type: Bool, Wide: true},
 		"invalid UTF-8":       {Type: String, String: "\xff"},
 		"typed array element": {Type: Array, Elem: Of(String), Elems: []Value{NewInt(1)}},

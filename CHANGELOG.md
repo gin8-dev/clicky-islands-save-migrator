@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The save reader now rejects a NaN stored as a 32-bit float instead of accepting a value it cannot write back bit
+  for bit. Godot never writes such a value, so real saves are not affected. Found by fuzzing.
+
 ## [0.2.0] - 2026-12-01
 
 First public release.
