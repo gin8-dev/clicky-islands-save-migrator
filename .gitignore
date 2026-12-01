@@ -3,3 +3,7 @@ game-data/
 temp-data/
 *.bin
 !testdata/**/*.bin
+
+# Build output
+dist/
+*.exe

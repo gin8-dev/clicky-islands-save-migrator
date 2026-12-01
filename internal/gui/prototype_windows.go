@@ -1,6 +1,8 @@
 //go:build windows
 
-package main
+// Package gui is the Windows user interface. This file holds the v0.1 prototype's native dialogs,
+// unchanged in behaviour; M4 replaces it with the TaskDialog wizard (see docs/decisions.md).
+package gui
 
 import (
 	"fmt"
@@ -9,18 +11,25 @@ import (
 	"strings"
 	"syscall"
 	"unsafe"
+
+	"github.com/gin8-dev/clicky-islands-save-migrator/internal/buildinfo"
+	"github.com/gin8-dev/clicky-islands-save-migrator/internal/fileio"
+	"github.com/gin8-dev/clicky-islands-save-migrator/internal/migrate"
 )
 
-var user32 = syscall.NewLazyDLL("user32.dll")
-var comdlg = syscall.NewLazyDLL("comdlg32.dll")
-var mb = user32.NewProc("MessageBoxW")
-var open = comdlg.NewProc("GetOpenFileNameW")
-var save = comdlg.NewProc("GetSaveFileNameW")
-var dlgErr = comdlg.NewProc("CommDlgExtendedError")
+var (
+	user32 = syscall.NewLazyDLL("user32.dll")
+	comdlg = syscall.NewLazyDLL("comdlg32.dll")
+	mb     = user32.NewProc("MessageBoxW")
+	open   = comdlg.NewProc("GetOpenFileNameW")
+	save   = comdlg.NewProc("GetSaveFileNameW")
+	dlgErr = comdlg.NewProc("CommDlgExtendedError")
+)
 
 func ptr(s string) *uint16 { p, _ := syscall.UTF16PtrFromString(s); return p }
+
 func msg(s string, flags uintptr) uintptr {
-	r, _, _ := mb.Call(0, uintptr(unsafe.Pointer(ptr(s))), uintptr(unsafe.Pointer(ptr("Clicky Islands Save Migrator"))), flags)
+	r, _, _ := mb.Call(0, uintptr(unsafe.Pointer(ptr(s))), uintptr(unsafe.Pointer(ptr(buildinfo.AppName))), flags)
 	return r
 }
 
@@ -73,12 +82,15 @@ func choose(title, dir, name string, saving bool) (string, error) {
 	}
 	return syscall.UTF16ToString(buf), nil
 }
-func run() {
-	if e := gui(); e != nil {
+
+// Run shows the wizard and reports any error in a message box.
+func Run() {
+	if e := wizard(); e != nil {
 		msg("Migration stopped. No input save was changed.\n\n"+e.Error(), 0x10)
 	}
 }
-func gui() error {
+
+func wizard() error {
 	if msg("Unofficial migration utility (experimental).\n\nClose Clicky Islands and disable Steam Cloud. You need your existing imported full-game save and a separate fresh full-game reference save, with no artifacts opened or achievements earned.\n\nThis tool creates a NEW file only; it never replaces your live save.\n\nContinue?", 0x24) != 6 {
 		return nil
 	}
@@ -91,11 +103,11 @@ func gui() error {
 	if e != nil || don == "" {
 		return e
 	}
-	a, e := readFile(src)
+	a, e := fileio.ReadSave(src, migrate.MaxSaveSize)
 	if e != nil {
 		return e
 	}
-	b, e := readFile(don)
+	b, e := fileio.ReadSave(don, migrate.MaxSaveSize)
 	if e != nil {
 		return e
 	}
@@ -103,15 +115,15 @@ func gui() error {
 	if answer == 2 {
 		return nil
 	}
-	out, r, e := migrate(a, b, answer == 6)
+	out, r, e := migrate.Migrate(a, b, answer == 6)
 	if e != nil {
 		return e
 	}
 	if out == nil {
-		msg(summary(r)+"\n\nNo missing entries detected; no file written.", 0x40)
+		msg(r.Summary()+"\n\nNo missing entries detected; no file written.", 0x40)
 		return nil
 	}
-	if msg(summary(r)+"\n\nCreate a migrated copy?", 0x24) != 6 {
+	if msg(r.Summary()+"\n\nCreate a migrated copy?", 0x24) != 6 {
 		return nil
 	}
 	name := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src)) + "_migrated.bin"
@@ -119,7 +131,7 @@ func gui() error {
 	if e != nil || dest == "" {
 		return e
 	}
-	if e = writeNew(dest, out); e != nil {
+	if e = fileio.WriteNew(dest, out); e != nil {
 		return fmt.Errorf("could not create new file (existing files are never overwritten): %w", e)
 	}
 	msg("Migrated copy created:\n"+dest+"\n\nBefore installing it, confirm your source is still your latest save. Back up your live save, then replace it with this copy using the original full-save filename. Keep Steam Cloud disabled until you test it.\n\nDo not play between generating and installing the copy.", 0x40)

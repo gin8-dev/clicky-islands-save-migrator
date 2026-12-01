@@ -1,34 +1,60 @@
-package main
+// Package migrate contains the save migration logic.
+//
+// This file holds the v0.1 prototype algorithm, unchanged in behaviour. It finds keys by byte
+// pattern and needs a fresh full-game save as its reference. M1/M2 replace it with a structural
+// reader and an embedded reference (see docs/decisions.md); until then it is the reference
+// implementation that the golden tests pin down.
+package migrate
 
 import (
 	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 	"unicode/utf8"
 )
 
-const arrayHeader uint32 = 0x1001c
-const dictHeader uint32 = 0x5001b
-const maxSize = 128 << 20
+const (
+	arrayHeader uint32 = 0x1001c // typed Array[String]
+	dictHeader  uint32 = 0x5001b // typed Dictionary[String, int]
+	// MaxSaveSize is the largest save file the tool accepts.
+	MaxSaveSize = 128 << 20
+)
 
 type segment struct{ start, end int }
+
 type status struct {
 	name  string
 	value int32
 }
-type report struct{ Owned, PoolBefore, PoolAfter, NewIDs, StatusBefore, StatusAfter int }
+
+// Report summarises a migration.
+type Report struct {
+	Owned        int // artifacts owned (never changed)
+	PoolBefore   int // artifact pool entries before
+	PoolAfter    int // artifact pool entries after
+	NewIDs       int // distinct artifact IDs added to the pool
+	StatusBefore int // achievement entries before
+	StatusAfter  int // achievement entries after
+}
+
+// Summary renders the report for humans.
+func (r Report) Summary() string {
+	return fmt.Sprintf("Owned artifacts: %d (unchanged)\nArtifact pool entries: %d -> %d\nDistinct artifact IDs restored: %d\nAchievement entries: %d -> %d",
+		r.Owned, r.PoolBefore, r.PoolAfter, r.NewIDs, r.StatusBefore, r.StatusAfter)
+}
 
 func put(n uint32) []byte { return binary.LittleEndian.AppendUint32(nil, n) }
+
 func word(b []byte, p int) (uint32, error) {
 	if p < 0 || p > len(b)-4 {
 		return 0, errors.New("truncated value")
 	}
 	return binary.LittleEndian.Uint32(b[p : p+4]), nil
 }
+
 func expect(b []byte, p int, n uint32) error {
 	v, e := word(b, p)
 	if e != nil {
@@ -39,11 +65,13 @@ func expect(b []byte, p int, n uint32) error {
 	}
 	return nil
 }
+
 func encString(s string) []byte {
 	b := append(put(4), put(uint32(len(s)))...)
 	b = append(b, []byte(s)...)
 	return append(b, make([]byte, (-len(s))&3)...)
 }
+
 func readString(b []byte, p int) (string, int, error) {
 	if e := expect(b, p, 4); e != nil {
 		return "", p, e
@@ -62,6 +90,7 @@ func readString(b []byte, p int) (string, int, error) {
 	}
 	return string(raw), end, nil
 }
+
 func key(b []byte, s string) (int, error) {
 	k := encString(s)
 	if bytes.Count(b, k) != 1 {
@@ -69,8 +98,9 @@ func key(b []byte, s string) (int, error) {
 	}
 	return bytes.Index(b, k) + len(k), nil
 }
+
 func checkRoot(b []byte) error {
-	if len(b) < 16 || len(b) > maxSize {
+	if len(b) < 16 || len(b) > MaxSaveSize {
 		return errors.New("unsupported save size")
 	}
 	if e := expect(b, 0, uint32(len(b)-4)); e != nil {
@@ -79,11 +109,9 @@ func checkRoot(b []byte) error {
 	if e := expect(b, 4, 0x1001b); e != nil {
 		return e
 	}
-	if e := expect(b, 8, 4); e != nil {
-		return e
-	}
-	return nil
+	return expect(b, 8, 4)
 }
+
 func readArray(b []byte, k, next string) (segment, []string, error) {
 	var s segment
 	p, e := key(b, k)
@@ -120,6 +148,7 @@ func readArray(b []byte, k, next string) (segment, []string, error) {
 	}
 	return s, a, nil
 }
+
 func readStatus(b []byte) (segment, []status, error) {
 	var s segment
 	p, e := key(b, "achievements_status")
@@ -166,6 +195,7 @@ func readStatus(b []byte) (segment, []status, error) {
 	}
 	return s, a, nil
 }
+
 func encArray(a []string) []byte {
 	b := append(put(arrayHeader), put(4)...)
 	b = append(b, put(uint32(len(a)))...)
@@ -174,6 +204,7 @@ func encArray(a []string) []byte {
 	}
 	return b
 }
+
 func encStatus(a []status) []byte {
 	b := append(put(dictHeader), put(4)...)
 	b = append(b, put(2)...)
@@ -185,16 +216,19 @@ func encStatus(a []status) []byte {
 	}
 	return b
 }
-func migrate(src, donor []byte, fixAchievements bool) ([]byte, report, error) {
-	var r report
-	fail := func(e error) ([]byte, report, error) { return nil, r, e }
+
+// Migrate repairs src using the fresh full-game save ref. It returns a nil output when nothing
+// needs changing. src and ref are never modified.
+func Migrate(src, ref []byte, fixAchievements bool) ([]byte, Report, error) {
+	var r Report
+	fail := func(e error) ([]byte, Report, error) { return nil, r, e }
 	if e := checkRoot(src); e != nil {
 		return fail(fmt.Errorf("source: %w", e))
 	}
-	if e := checkRoot(donor); e != nil {
+	if e := checkRoot(ref); e != nil {
 		return fail(fmt.Errorf("fresh save: %w", e))
 	}
-	if bytes.Equal(src, donor) {
+	if bytes.Equal(src, ref) {
 		return fail(errors.New("source and fresh save are identical"))
 	}
 	_, owned, e := readArray(src, "unlocked_artifacts", "artifacts_pool")
@@ -205,11 +239,11 @@ func migrate(src, donor []byte, fixAchievements bool) ([]byte, report, error) {
 	if e != nil {
 		return fail(e)
 	}
-	_, dOwned, e := readArray(donor, "unlocked_artifacts", "artifacts_pool")
+	_, dOwned, e := readArray(ref, "unlocked_artifacts", "artifacts_pool")
 	if e != nil {
 		return fail(e)
 	}
-	_, dPool, e := readArray(donor, "artifacts_pool", "selected_artifacts_dict")
+	_, dPool, e := readArray(ref, "artifacts_pool", "selected_artifacts_dict")
 	if e != nil {
 		return fail(e)
 	}
@@ -217,7 +251,7 @@ func migrate(src, donor []byte, fixAchievements bool) ([]byte, report, error) {
 	if e != nil {
 		return fail(e)
 	}
-	_, ds, e := readStatus(donor)
+	_, ds, e := readStatus(ref)
 	if e != nil {
 		return fail(e)
 	}
@@ -267,7 +301,7 @@ func migrate(src, donor []byte, fixAchievements bool) ([]byte, report, error) {
 			}
 		}
 	}
-	r = report{len(owned), len(pool), len(merged), len(added), len(st), len(ms)}
+	r = Report{len(owned), len(pool), len(merged), len(added), len(st), len(ms)}
 	if len(merged) == len(pool) && len(ms) == len(st) {
 		return nil, r, nil
 	}
@@ -310,6 +344,7 @@ func migrate(src, donor []byte, fixAchievements bool) ([]byte, report, error) {
 	}
 	return out, r, nil
 }
+
 func equalStrings(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
@@ -321,35 +356,3 @@ func equalStrings(a, b []string) bool {
 	}
 	return true
 }
-func readFile(p string) ([]byte, error) {
-	s, e := os.Stat(p)
-	if e != nil {
-		return nil, e
-	}
-	if !s.Mode().IsRegular() || s.Size() > maxSize {
-		return nil, errors.New("not a supported regular save file")
-	}
-	return os.ReadFile(p)
-}
-func writeNew(p string, b []byte) error {
-	f, e := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if e != nil {
-		return e
-	}
-	_, e = f.Write(b)
-	if e == nil {
-		e = f.Sync()
-	}
-	ce := f.Close()
-	if e == nil {
-		e = ce
-	}
-	if e != nil {
-		os.Remove(p)
-	}
-	return e
-}
-func summary(r report) string {
-	return fmt.Sprintf("Owned artifacts: %d (unchanged)\nArtifact pool entries: %d -> %d\nDistinct artifact IDs restored: %d\nAchievement entries: %d -> %d", r.Owned, r.PoolBefore, r.PoolAfter, r.NewIDs, r.StatusBefore, r.StatusAfter)
-}
-func main() { run() }

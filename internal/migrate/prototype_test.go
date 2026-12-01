@@ -1,11 +1,9 @@
-package main
+package migrate
 
 import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -31,6 +29,7 @@ func fixture(owned, pool []string, st []status) []byte {
 	binary.LittleEndian.PutUint32(b, uint32(len(b)-4))
 	return b
 }
+
 func TestMigration(t *testing.T) {
 	var pool, owned []string
 	var defaults, old []status
@@ -55,7 +54,7 @@ func TestMigration(t *testing.T) {
 	src := fixture(owned, nil, old)
 	don := fixture(nil, pool, defaults)
 	copySrc := append([]byte{}, src...)
-	out, r, e := migrate(src, don, true)
+	out, r, e := Migrate(src, don, true)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -66,36 +65,25 @@ func TestMigration(t *testing.T) {
 	if e != nil || st[0].value != 3 || st[44].value != 0 {
 		t.Fatal(st, e)
 	}
-	out2, _, e := migrate(out, don, true)
+	out2, _, e := Migrate(out, don, true)
 	if e != nil || out2 != nil {
 		t.Fatal("not idempotent", e)
 	}
-	out3, r, e := migrate(src, don, false)
+	out3, r, e := Migrate(src, don, false)
 	if e != nil || out3 == nil || r.StatusAfter != 32 {
 		t.Fatal(r, e)
 	}
 	partial := fixture(owned, []string{pool[50], pool[50]}, old)
-	_, r, e = migrate(partial, don, false)
+	_, r, e = Migrate(partial, don, false)
 	if e != nil || r.PoolAfter != 157 || r.NewIDs != 34 {
 		t.Fatal(r, e)
 	}
 	bad := append([]byte{}, don...)
 	bad[0]++
-	if _, _, e = migrate(src, bad, true); e == nil {
+	if _, _, e = Migrate(src, bad, true); e == nil {
 		t.Fatal("accepted malformed length")
 	}
-	if _, _, e = migrate(src, fixture(nil, pool[:209], defaults), true); e == nil {
+	if _, _, e = Migrate(src, fixture(nil, pool[:209], defaults), true); e == nil {
 		t.Fatal("accepted incomplete reference")
-	}
-	p := filepath.Join(t.TempDir(), "out.bin")
-	if e = writeNew(p, out); e != nil {
-		t.Fatal(e)
-	}
-	if e = writeNew(p, src); e == nil {
-		t.Fatal("overwrote output")
-	}
-	got, _ := os.ReadFile(p)
-	if !bytes.Equal(got, out) {
-		t.Fatal("changed output")
 	}
 }
