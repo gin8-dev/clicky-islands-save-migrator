@@ -9,8 +9,62 @@ import (
 	"text/tabwriter"
 
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/inspect"
+	"github.com/gin8-dev/clicky-islands-save-migrator/internal/migrate"
+	"github.com/gin8-dev/clicky-islands-save-migrator/internal/reference"
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/save"
 )
+
+// repairStatus is a one-line verdict for a plan.
+func repairStatus(p *migrate.Plan) string {
+	switch {
+	case p == nil:
+		return "-"
+	case !p.Allowed():
+		return "blocked"
+	case p.NeedsChange() && p.FromDemoFile:
+		return fmt.Sprintf("import (%d)", len(p.AddedArtifacts))
+	case p.NeedsChange():
+		return fmt.Sprintf("needed (%d)", len(p.AddedArtifacts))
+	}
+	return "no"
+}
+
+// printPlan describes what a migration does. ref names the reference in use.
+func printPlan(w io.Writer, p *migrate.Plan, ref *reference.Reference) {
+	fmt.Fprintf(w, "Migration check (reference: %s):\n", ref.Name)
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	origin := "full game"
+	switch {
+	case p.FromDemoFile:
+		origin = "untouched demo save"
+	case p.StartedInDemo:
+		origin = "started in the demo, continued in the full game"
+	}
+	fmt.Fprintf(tw, "  Save origin:\t%s\n", origin)
+	switch {
+	case !p.Allowed():
+		fmt.Fprintf(tw, "  Status:\tBLOCKED: the save is not understood well enough to change it (see notes)\n")
+	case p.NeedsChange() && len(p.AddedArtifacts) > 0:
+		fmt.Fprintf(tw, "  Status:\trepair needed: %d full-game artifacts can never be found\n", p.MissingBefore)
+		fmt.Fprintf(tw, "  Artifact pool:\t%d -> %d entries (owned artifacts unchanged: %d)\n", p.PoolBefore, p.PoolAfter, p.Owned)
+	case p.NeedsChange():
+		fmt.Fprintf(tw, "  Status:\tonly optional changes\n")
+	default:
+		fmt.Fprintf(tw, "  Status:\tno repair needed: every artifact is owned or can still be found\n")
+	}
+	if n := len(p.AchievementsAdd); n > 0 {
+		fmt.Fprintf(tw, "  Achievements:\t%d -> %d entries (optional, no in-game effect)\n", p.AchievementsIn, p.AchievementsIn+n)
+	}
+	tw.Flush()
+	if len(p.AddedArtifacts) > 0 {
+		var parts []string
+		for _, a := range p.AddedArtifacts {
+			parts = append(parts, fmt.Sprintf("%s x%d", strings.TrimSuffix(a.ID, "_artifact"), a.Copies))
+		}
+		fmt.Fprintf(w, "  Added to the pool: %s\n", strings.Join(parts, ", "))
+	}
+	printIssues(w, p.Issues, "")
+}
 
 // thousands formats n with comma separators.
 func thousands(n int64) string {
@@ -59,7 +113,12 @@ func printFile(w io.Writer, r *inspect.FileReport, fields bool) {
 		fmt.Fprintf(tw, "Backup index:\t%d\n", *st.BackupIndex)
 	}
 	tw.Flush()
-	printIssues(w, r.Issues, "")
+	fmt.Fprintln(w)
+	if ref, err := reference.Embedded(); err == nil && r.Migration != nil {
+		printPlan(w, r.Migration, ref)
+	} else {
+		printIssues(w, r.Issues, "")
+	}
 	if fields {
 		fmt.Fprintln(w, "\nFields:")
 		tw = tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
@@ -96,7 +155,7 @@ func printScan(w io.Writer, r *inspect.ScanReport) {
 	for _, a := range r.Accounts {
 		fmt.Fprintf(w, "\nAccount %s (most progressed first):\n", a.Account)
 		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-		fmt.Fprintln(tw, "  KIND\tPLAYTIME\tISLANDS\tOWNED\tPOOL\tMODIFIABLE\tFILE")
+		fmt.Fprintln(tw, "  KIND\tPLAYTIME\tISLANDS\tOWNED\tPOOL\tREPAIR\tFILE")
 		for _, f := range a.Files {
 			rel, err := filepath.Rel(r.Root, f.Path)
 			if err != nil {
@@ -107,12 +166,12 @@ func printScan(w io.Writer, r *inspect.ScanReport) {
 				kind = fmt.Sprintf("backup %d", f.Slot)
 			}
 			if f.Report == nil {
-				fmt.Fprintf(tw, "  %s\t-\t-\t-\t-\tno\t%s (%s)\n", kind, rel, f.Error)
+				fmt.Fprintf(tw, "  %s\t-\t-\t-\t-\t-\t%s (%s)\n", kind, rel, f.Error)
 				continue
 			}
 			st := f.Report.Stats
 			fmt.Fprintf(tw, "  %s\t%s\t%d\t%d\t%d\t%s\t%s\n", kind, hours(st.TimePlayedSecs), st.IslandsPlayed,
-				len(st.UnlockedArtifacts), len(st.ArtifactPool), yesNo(f.Report.Modifiable), rel)
+				len(st.UnlockedArtifacts), len(st.ArtifactPool), repairStatus(f.Report.Migration), rel)
 		}
 		tw.Flush()
 		for _, warn := range a.Warnings {

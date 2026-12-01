@@ -6,12 +6,25 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- Repairs now use a built-in reference (`internal/reference/data/clicky-islands-1.2.0.json`, 9.8 KB, game IDs and
+  counts only) instead of a fresh full-game save. An external fresh save can still be used with `repair --reference`.
+- New structural migration engine (`internal/migrate`) replaces the byte-pattern prototype. On 300 random saves it
+  produces byte-identical output to the prototype, and it reproduces both in-game-verified repairs from the built-in
+  reference alone.
+- The interim Windows GUI uses the new engine and the built-in reference. It no longer asks for a reference save or
+  offers the achievement repair, and suggests saving the copy to Documents instead of the live save folder.
 - Reorganised the v0.1 prototype into the project layout: `cmd/clicky-migrator` (CLI), `cmd/clicky-migrator-gui`
   (Windows GUI), and `internal/` packages for migration, file I/O, GUI and build info.
 - The CLI now runs on every platform, uses a `repair` subcommand and reports errors instead of panicking.
 - The achievement repair is now opt-in in the CLI (`--add-missing-achievements`), because it has no in-game effect.
 
 ### Added
+- Compatibility checks before any change: unknown artifacts (owned, in the pool or equipped), more pool copies than
+  the game creates, schema problems. Unknown achievements only disable the optional achievement repair.
+- Every result is verified before it is returned: re-parsed, untouched fields byte-identical, owned artifacts and
+  existing pool entries unchanged, additions exactly as planned, and a second run finds nothing to do.
+- CLI `repair` and `import-demo` (dry run unless `--out` is given) and `reference`. `inspect` and `scan` show whether a
+  save needs the repair and whether it started in the demo.
 - Strict structural Godot 4 Variant reader and writer (`internal/variant`). It validates every byte, rejects
   unsupported types, class/script-typed containers, bad padding, forged counts and excessive nesting, and never panics.
   Every value it decodes re-encodes byte-identically. All 55 real save files in the private collection round-trip exactly.

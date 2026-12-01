@@ -7,9 +7,12 @@ import (
 	"encoding/hex"
 	"fmt"
 	"sort"
+	"sync"
 
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/discover"
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/fileio"
+	"github.com/gin8-dev/clicky-islands-save-migrator/internal/migrate"
+	"github.com/gin8-dev/clicky-islands-save-migrator/internal/reference"
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/save"
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/variant"
 )
@@ -32,8 +35,13 @@ type FileReport struct {
 	Stats      save.Stats   `json:"stats"`
 	Issues     []save.Issue `json:"issues"`
 	Fields     []FieldInfo  `json:"fields"`
-	Save       *save.Save   `json:"-"`
+	// Migration is the repair plan against the embedded reference.
+	Migration *migrate.Plan `json:"migration"`
+	Save      *save.Save    `json:"-"`
 }
+
+// embeddedRef loads the built-in reference once.
+var embeddedRef = sync.OnceValues(reference.Embedded)
 
 // File reads and inspects one save file.
 func File(path string) (*FileReport, error) {
@@ -55,6 +63,11 @@ func Bytes(path string, b []byte) (*FileReport, error) {
 		Path: path, Size: len(b), SHA256: hex.EncodeToString(sum[:]),
 		Layout: s.Layout, Modifiable: s.Modifiable(), Stats: s.Stats, Issues: s.Issues, Save: s,
 	}
+	ref, err := embeddedRef()
+	if err != nil {
+		return nil, fmt.Errorf("built-in reference data: %w", err)
+	}
+	r.Migration = migrate.NewPlan(s, ref, migrate.Options{})
 	for _, fd := range s.File.Fields() {
 		raw := b[fd.Start:fd.End]
 		info := FieldInfo{Name: fd.Name, Bytes: len(raw)}

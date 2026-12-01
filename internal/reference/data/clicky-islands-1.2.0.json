@@ -1,0 +1,429 @@
+{
+  "format": 1,
+  "name": "Clicky Islands 1.2.0",
+  "game_version": "1.2.0",
+  "save_version": "1_0_0",
+  "artifact_pool": [
+    "ace_card_artifact",
+    "ace_card_artifact",
+    "ace_card_artifact",
+    "ace_card_artifact",
+    "ace_card_artifact",
+    "ancient_statuette_artifact",
+    "ancient_statuette_artifact",
+    "berry_pendant_artifact",
+    "berry_pendant_artifact",
+    "berry_pendant_artifact",
+    "berry_pendant_artifact",
+    "berry_pendant_artifact",
+    "berry_pendant_artifact",
+    "berry_pendant_artifact",
+    "berry_pendant_artifact",
+    "berry_pendant_artifact",
+    "berry_pendant_artifact",
+    "boh_artifact",
+    "boh_artifact",
+    "boh_artifact",
+    "boh_artifact",
+    "boh_artifact",
+    "brick_artifact",
+    "brick_artifact",
+    "brick_artifact",
+    "brick_artifact",
+    "brick_artifact",
+    "brick_artifact",
+    "brick_artifact",
+    "brick_artifact",
+    "brick_artifact",
+    "brick_artifact",
+    "broken_fossil_artifact",
+    "broken_fossil_artifact",
+    "broken_fossil_artifact",
+    "broken_fossil_artifact",
+    "broken_fossil_artifact",
+    "broken_fossil_artifact",
+    "broken_fossil_artifact",
+    "broken_fossil_artifact",
+    "broken_fossil_artifact",
+    "broken_fossil_artifact",
+    "broken_mouse_artifact",
+    "broken_mouse_artifact",
+    "broken_mouse_artifact",
+    "broken_mouse_artifact",
+    "broken_mouse_artifact",
+    "cat_ears_artifact",
+    "coal_artifact",
+    "coal_artifact",
+    "construction_hammer_artifact",
+    "construction_hammer_artifact",
+    "cookie_artifact",
+    "cookie_artifact",
+    "cookie_artifact",
+    "cookie_artifact",
+    "cookie_artifact",
+    "cookie_artifact",
+    "cookie_artifact",
+    "cookie_artifact",
+    "cookie_artifact",
+    "cookie_artifact",
+    "credit_card_artifact",
+    "credit_card_artifact",
+    "credit_card_artifact",
+    "credit_card_artifact",
+    "credit_card_artifact",
+    "crown_artifact",
+    "crown_artifact",
+    "cup_of_coffee_artifact",
+    "cup_of_coffee_artifact",
+    "cup_of_coffee_artifact",
+    "cup_of_coffee_artifact",
+    "cup_of_coffee_artifact",
+    "dice_artifact",
+    "dice_artifact",
+    "dice_artifact",
+    "dice_artifact",
+    "dice_artifact",
+    "dusty_box_artifact",
+    "dusty_box_artifact",
+    "dusty_box_artifact",
+    "dusty_box_artifact",
+    "dusty_box_artifact",
+    "dusty_box_artifact",
+    "dusty_box_artifact",
+    "dusty_box_artifact",
+    "dusty_box_artifact",
+    "dusty_box_artifact",
+    "flower_artifact",
+    "flower_artifact",
+    "flower_artifact",
+    "flower_artifact",
+    "flower_artifact",
+    "gloves_of_midas_artifact",
+    "golden_apple_artifact",
+    "golden_apple_artifact",
+    "golden_compass_artifact",
+    "golden_compass_artifact",
+    "golden_compass_artifact",
+    "golden_compass_artifact",
+    "golden_compass_artifact",
+    "golden_compass_artifact",
+    "golden_compass_artifact",
+    "golden_compass_artifact",
+    "golden_compass_artifact",
+    "golden_compass_artifact",
+    "heavy_ring_artifact",
+    "heavy_ring_artifact",
+    "heavy_ring_artifact",
+    "heavy_ring_artifact",
+    "heavy_ring_artifact",
+    "hoe_artifact",
+    "hoe_artifact",
+    "insect_in_amber_artifact",
+    "insect_in_amber_artifact",
+    "insect_in_amber_artifact",
+    "insect_in_amber_artifact",
+    "insect_in_amber_artifact",
+    "insect_in_amber_artifact",
+    "insect_in_amber_artifact",
+    "insect_in_amber_artifact",
+    "insect_in_amber_artifact",
+    "insect_in_amber_artifact",
+    "lazy_coin_jar_artifact",
+    "lazy_coin_jar_artifact",
+    "leather_whip_artifact",
+    "leather_whip_artifact",
+    "leather_whip_artifact",
+    "leather_whip_artifact",
+    "leather_whip_artifact",
+    "leather_whip_artifact",
+    "leather_whip_artifact",
+    "leather_whip_artifact",
+    "leather_whip_artifact",
+    "leather_whip_artifact",
+    "lembas_artifact",
+    "lembas_artifact",
+    "lembas_artifact",
+    "lembas_artifact",
+    "lembas_artifact",
+    "lighthouse_artifact",
+    "lighthouse_artifact",
+    "lucky_coin_artifact",
+    "lucky_coin_artifact",
+    "magic_bag_artifact",
+    "magic_bag_artifact",
+    "magic_bag_artifact",
+    "magic_bag_artifact",
+    "magic_bag_artifact",
+    "mask_artifact",
+    "medallion_artifact",
+    "mustache_artifact",
+    "mustache_artifact",
+    "pal_sphere_artifact",
+    "pal_sphere_artifact",
+    "pirate_map_artifact",
+    "pirate_map_artifact",
+    "present_artifact",
+    "present_artifact",
+    "present_artifact",
+    "present_artifact",
+    "present_artifact",
+    "rusty_spring_artifact",
+    "rusty_spring_artifact",
+    "sapling_artifact",
+    "sapling_artifact",
+    "sapling_artifact",
+    "sapling_artifact",
+    "sapling_artifact",
+    "saw_artifact",
+    "saw_artifact",
+    "saw_artifact",
+    "saw_artifact",
+    "saw_artifact",
+    "saw_artifact",
+    "saw_artifact",
+    "saw_artifact",
+    "saw_artifact",
+    "saw_artifact",
+    "shoe_from_the_sea_artifact",
+    "shoe_from_the_sea_artifact",
+    "shoe_from_the_sea_artifact",
+    "shoe_from_the_sea_artifact",
+    "shoe_from_the_sea_artifact",
+    "shovel_artifact",
+    "shovel_artifact",
+    "shovel_artifact",
+    "shovel_artifact",
+    "shovel_artifact",
+    "sign_artifact",
+    "sign_artifact",
+    "strange_eye_artifact",
+    "strange_eye_artifact",
+    "strange_eye_artifact",
+    "strange_eye_artifact",
+    "strange_eye_artifact",
+    "sugar_artifact",
+    "sugar_artifact",
+    "tax_book_artifact",
+    "tax_book_artifact",
+    "tax_book_artifact",
+    "tax_book_artifact",
+    "tax_book_artifact",
+    "tax_book_artifact",
+    "tax_book_artifact",
+    "tax_book_artifact",
+    "tax_book_artifact",
+    "tax_book_artifact",
+    "worm_artifact"
+  ],
+  "achievements": [
+    {
+      "id": "alchemy_achievement",
+      "default": 0
+    },
+    {
+      "id": "bling_bling_achievement",
+      "default": 0
+    },
+    {
+      "id": "clickbait_achievement",
+      "default": 0
+    },
+    {
+      "id": "count_your_blessings_achievement",
+      "default": 0
+    },
+    {
+      "id": "five_star_resort_achievement",
+      "default": 0
+    },
+    {
+      "id": "misty_eye_achievement",
+      "default": 0
+    },
+    {
+      "id": "one_man_army_achievement",
+      "default": 0
+    },
+    {
+      "id": "strength_in_numbers_achievement",
+      "default": 0
+    },
+    {
+      "id": "the_big_fish_achievement",
+      "default": 0
+    },
+    {
+      "id": "the_citizen_achievement",
+      "default": 0
+    },
+    {
+      "id": "builder_achievement",
+      "default": 0
+    },
+    {
+      "id": "frequent_flyer_achievement",
+      "default": 0
+    },
+    {
+      "id": "horde_of_peasants_achievement",
+      "default": 0
+    },
+    {
+      "id": "into_the_unknown_achievement",
+      "default": 0
+    },
+    {
+      "id": "look_ma_no_hands_achievement",
+      "default": 0
+    },
+    {
+      "id": "playing_with_fire_achievement",
+      "default": 0
+    },
+    {
+      "id": "the_amber_road_achievement",
+      "default": 0
+    },
+    {
+      "id": "the_settler_achievement",
+      "default": 0
+    },
+    {
+      "id": "the_villager_achievement",
+      "default": 0
+    },
+    {
+      "id": "woodchuck_achievement",
+      "default": 0
+    },
+    {
+      "id": "berried_alive_achievement",
+      "default": 0
+    },
+    {
+      "id": "dual_welding_achievement",
+      "default": 0
+    },
+    {
+      "id": "eyed_closed_achievement",
+      "default": 0
+    },
+    {
+      "id": "ggwp_achievement",
+      "default": 0
+    },
+    {
+      "id": "idle_god_achievement",
+      "default": 0
+    },
+    {
+      "id": "all_you_can_eat_achievement",
+      "default": 0
+    },
+    {
+      "id": "capitalism_achievement",
+      "default": 0
+    },
+    {
+      "id": "countless_blessings_achievement",
+      "default": 0
+    },
+    {
+      "id": "country_road_achievement",
+      "default": 0
+    },
+    {
+      "id": "everything_must_go_achievement",
+      "default": 0
+    },
+    {
+      "id": "jackpot_achievement",
+      "default": 0
+    },
+    {
+      "id": "petrified_achievement",
+      "default": 0
+    },
+    {
+      "id": "self_sufficient_achievement",
+      "default": 0
+    },
+    {
+      "id": "the_glutton_achievement",
+      "default": 0
+    },
+    {
+      "id": "the_metropolitan_achievement",
+      "default": 0
+    },
+    {
+      "id": "blindfolded_achievement",
+      "default": 0
+    },
+    {
+      "id": "children_of_the_corn_achievement",
+      "default": 0
+    },
+    {
+      "id": "established_achievement",
+      "default": 0
+    },
+    {
+      "id": "master_of_cargo_achievement",
+      "default": 0
+    },
+    {
+      "id": "one_tap_millionaire_achievement",
+      "default": 0
+    },
+    {
+      "id": "self_reliant_achievement",
+      "default": 0
+    },
+    {
+      "id": "spin_to_win_achievement",
+      "default": 0
+    },
+    {
+      "id": "taskmaster_achievement",
+      "default": 0
+    },
+    {
+      "id": "the_black_pearl_achievement",
+      "default": 0
+    },
+    {
+      "id": "the_hoarder_achievement",
+      "default": 0
+    }
+  ],
+  "demo_artifacts": [
+    "dusty_box_artifact",
+    "magic_bag_artifact",
+    "insect_in_amber_artifact",
+    "ancient_statuette_artifact",
+    "cup_of_coffee_artifact",
+    "dice_artifact",
+    "pal_sphere_artifact",
+    "lucky_coin_artifact",
+    "broken_mouse_artifact",
+    "worm_artifact"
+  ],
+  "demo_achievements": [
+    "another_total_cargo_value_achievement",
+    "click_value_achievement",
+    "no_shipping_achievement",
+    "reputation_achievement",
+    "buildings_achievement",
+    "roads_achievement",
+    "settlement_island_stage_achievement",
+    "units_achievement",
+    "village_island_stage_achievement",
+    "game_no_towers_achievement",
+    "game_no_units_achievement",
+    "fog_remove_achievement",
+    "special_buildings_achievement",
+    "units_wood_achievement",
+    "village_2_island_stage_achievement"
+  ]
+}

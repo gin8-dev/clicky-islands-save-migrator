@@ -94,6 +94,7 @@ type Stats struct {
 	Fossils                int64         `json:"fossils"`
 	Slots                  int64         `json:"slots"`
 	UnlockedArtifacts      []string      `json:"unlocked_artifacts"`
+	SelectedArtifacts      []string      `json:"selected_artifacts"` // equipped, in save order; may contain ""
 	ArtifactPool           []string      `json:"artifact_pool"`
 	UnlockedSkills         int           `json:"unlocked_skills"`
 	Achievements           []Achievement `json:"achievements"`
@@ -120,6 +121,17 @@ func (s Stats) AchievementCounts() map[AchievementStatus]int {
 		m[a.Status]++
 	}
 	return m
+}
+
+// StartedInDemo reports whether the field order shows the save was first written by the demo: the
+// demo writes 18 fields, and the full game appends its 4 extra fields after them.
+func (s *Save) StartedInDemo() bool {
+	if s.Layout == LayoutDemo {
+		return true
+	}
+	hist, ok1 := s.File.Field("_stats_history")
+	prog, ok2 := s.File.Field("achievements_progress")
+	return ok1 && ok2 && hist.Start < prog.Start
 }
 
 // Save is an inspected save file.
@@ -237,6 +249,11 @@ func (s *Save) readStats() {
 	}
 	if v, ok := val("artifacts_pool"); ok {
 		st.ArtifactPool, _ = v.Strings()
+	}
+	if v, ok := val("selected_artifacts_dict"); ok {
+		for _, e := range v.Entries {
+			st.SelectedArtifacts = append(st.SelectedArtifacts, e.Value.String)
+		}
 	}
 	st.UnlockedSkills = count("unlocked_skills")
 	st.StatsHistoryEntries = count("_stats_history")

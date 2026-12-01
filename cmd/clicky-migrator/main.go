@@ -15,17 +15,25 @@ import (
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/fileio"
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/inspect"
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/migrate"
+	"github.com/gin8-dev/clicky-islands-save-migrator/internal/reference"
+	"github.com/gin8-dev/clicky-islands-save-migrator/internal/save"
 )
 
 const usage = `Usage:
   clicky-migrator scan [--root DIR] [--json]
       List and inspect all saves (default root: %APPDATA%\Karrot Games).
   clicky-migrator inspect [--fields] [--json] FILE
-      Inspect one save file. Never modifies it.
-  clicky-migrator repair --reference FRESH.bin --out OUTPUT.bin [--add-missing-achievements] SOURCE.bin
-      Write a repaired copy using a fresh full-game save as reference (prototype algorithm).
-      Never modifies SOURCE and never overwrites OUTPUT.
+      Inspect one save file, including whether it needs the repair.
+  clicky-migrator repair [--out OUTPUT.bin] [--reference FRESH.bin] SOURCE.bin
+      Repair a demo-derived full-game save. Without --out, only shows what would change.
+  clicky-migrator import-demo [--out OUTPUT.bin] DEMO.bin
+      Convert an untouched demo save. Without --out, only shows what would change.
+  clicky-migrator reference [--json]
+      Show the built-in reference data.
   clicky-migrator version
+
+These commands never modify their input and never overwrite an existing OUTPUT.
+Installing a result into the game's save folder is done by the GUI.
 `
 
 var errUsage = errors.New("invalid arguments")
@@ -40,9 +48,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	commands := map[string]func([]string, io.Writer) error{
-		"scan":    scanCmd,
-		"inspect": inspectCmd,
-		"repair":  repairCmd,
+		"scan":        scanCmd,
+		"inspect":     inspectCmd,
+		"repair":      func(a []string, w io.Writer) error { return migrateCmd("repair", a, w) },
+		"import-demo": func(a []string, w io.Writer) error { return migrateCmd("import-demo", a, w) },
+		"reference":   referenceCmd,
 	}
 	switch args[0] {
 	case "version":
@@ -136,37 +146,98 @@ func inspectCmd(args []string, stdout io.Writer) error {
 	return nil
 }
 
-func repairCmd(args []string, stdout io.Writer) error {
-	fs := newFlags("repair")
-	ref := fs.String("reference", "", "fresh full-game save used as reference")
-	out := fs.String("out", "", "path of the new repaired file")
-	ach := fs.Bool("add-missing-achievements", false, "also add missing achievement entries (no in-game effect; for tests)")
+func loadReference(path string) (*reference.Reference, error) {
+	if path == "" {
+		return reference.Embedded()
+	}
+	b, err := fileio.ReadSave(path, save.MaxSize)
+	if err != nil {
+		return nil, err
+	}
+	s, err := save.Parse(b)
+	if err != nil {
+		return nil, fmt.Errorf("reference %s: %w", path, err)
+	}
+	ref, err := reference.FromFreshSave(s)
+	if err != nil {
+		return nil, fmt.Errorf("reference %s: %w", path, err)
+	}
+	// Demo IDs cannot be derived from a fresh full-game save; take them from the built-in data.
+	if emb, err := reference.Embedded(); err == nil {
+		ref.DemoArtifacts, ref.DemoAchievements = emb.DemoArtifacts, emb.DemoAchievements
+		if err := ref.Validate(); err != nil {
+			return nil, fmt.Errorf("reference %s does not match the known demo content: %w", path, err)
+		}
+	}
+	return ref, nil
+}
+
+func migrateCmd(name string, args []string, stdout io.Writer) error {
+	fs := newFlags(name)
+	out := fs.String("out", "", "write the result to this new file")
+	refPath := ""
+	ach := new(bool)
+	if name == "repair" {
+		fs.StringVar(&refPath, "reference", "", "use a fresh full-game save instead of the built-in reference")
+		ach = fs.Bool("add-missing-achievements", false, "also add missing achievement entries (no in-game effect; for tests)")
+	}
 	if err := parseFlags(fs, args, 1); err != nil {
 		return err
 	}
-	if *ref == "" || *out == "" {
-		return fmt.Errorf("%w: --reference and --out are required", errUsage)
-	}
-	src, err := fileio.ReadSave(fs.Arg(0), migrate.MaxSaveSize)
+	ref, err := loadReference(refPath)
 	if err != nil {
 		return err
 	}
-	fresh, err := fileio.ReadSave(*ref, migrate.MaxSaveSize)
+	rep, err := inspect.File(fs.Arg(0))
 	if err != nil {
 		return err
 	}
-	result, r, err := migrate.Migrate(src, fresh, *ach)
-	if err != nil {
-		return err
+	isDemo := rep.Layout == save.LayoutDemo
+	if name == "repair" && isDemo {
+		return errors.New("this is an untouched demo save; use import-demo")
 	}
-	fmt.Fprintln(stdout, r.Summary())
-	if result == nil {
-		fmt.Fprintln(stdout, "Nothing to repair; no file written.")
+	if name == "import-demo" && !isDemo {
+		return errors.New("this is not an untouched demo save; use repair")
+	}
+	plan := migrate.NewPlan(rep.Save, ref, migrate.Options{AddMissingAchievements: *ach})
+	printPlan(stdout, plan, ref)
+	result, err := plan.Apply()
+	switch {
+	case errors.Is(err, migrate.ErrNothingToDo):
+		fmt.Fprintln(stdout, "\nNothing to do; no file written.")
+		return nil
+	case err != nil:
+		return err
+	case *out == "":
+		fmt.Fprintln(stdout, "\nDry run: pass --out FILE to write the result.")
 		return nil
 	}
 	if err := fileio.WriteNew(*out, result); err != nil {
 		return err
 	}
-	fmt.Fprintln(stdout, "Repaired copy written to", *out)
+	fmt.Fprintf(stdout, "\nVerified result written to %s\n", *out)
+	if name == "import-demo" {
+		fmt.Fprintln(stdout, "To use it, it must become the full game's save (<account>_full_save_game_1_0_0.bin).")
+	}
+	return nil
+}
+
+func referenceCmd(args []string, stdout io.Writer) error {
+	fs := newFlags("reference")
+	asJSON := fs.Bool("json", false, "print the complete data")
+	if err := parseFlags(fs, args, 0); err != nil {
+		return err
+	}
+	ref, err := reference.Embedded()
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSON(stdout, ref)
+	}
+	fmt.Fprintf(stdout, "%s (save version %s)\n", ref.Name, ref.SaveVersion)
+	fmt.Fprintf(stdout, "Artifacts: %d, initial pool %d entries\n", ref.ArtifactCount(), len(ref.ArtifactPool))
+	fmt.Fprintf(stdout, "Achievements: %d\n", len(ref.Achievements))
+	fmt.Fprintf(stdout, "Demo: %d artifacts, %d achievements\n", len(ref.DemoArtifacts), len(ref.DemoAchievements))
 	return nil
 }

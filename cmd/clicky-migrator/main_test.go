@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/discover"
+	"github.com/gin8-dev/clicky-islands-save-migrator/internal/reference"
 	"github.com/gin8-dev/clicky-islands-save-migrator/internal/savetest"
 )
 
@@ -76,5 +77,59 @@ func TestInspectAndScan(t *testing.T) {
 	}
 	if code := run([]string{"scan", "--root", filepath.Join(root, "missing")}, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "--root") {
 		t.Fatalf("scan of missing root: %d %s", code, errOut.String())
+	}
+}
+
+func TestMigrateCommands(t *testing.T) {
+	ref, err := reference.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	write := func(name string, o savetest.Options) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, savetest.MustBuild(o), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	full := write("full.bin", savetest.Options{Owned: ref.DemoArtifacts})
+	demo := write("demo.bin", savetest.Options{Order: savetest.DemoOnly, Owned: ref.DemoArtifacts[:5]})
+	exec := func(args ...string) (int, string) {
+		var out, errOut bytes.Buffer
+		code := run(args, &out, &errOut)
+		return code, out.String() + errOut.String()
+	}
+
+	if code, out := exec("repair", full); code != 0 || !strings.Contains(out, "0 -> 163 entries") || !strings.Contains(out, "Dry run") {
+		t.Fatalf("dry run: %d\n%s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "out.bin")); err == nil {
+		t.Fatal("dry run wrote a file")
+	}
+	outPath := filepath.Join(dir, "out.bin")
+	if code, out := exec("repair", "--out", outPath, full); code != 0 || !strings.Contains(out, "Verified result written") {
+		t.Fatalf("repair: %d\n%s", code, out)
+	}
+	if code, out := exec("repair", outPath); code != 0 || !strings.Contains(out, "Nothing to do") {
+		t.Fatalf("second repair: %d\n%s", code, out)
+	}
+	if code, out := exec("repair", "--out", outPath, full); code != 1 || !strings.Contains(out, "never overwritten") {
+		t.Fatalf("overwrite: %d\n%s", code, out)
+	}
+	if code, out := exec("repair", demo); code != 1 || !strings.Contains(out, "use import-demo") {
+		t.Fatalf("repair on demo: %d\n%s", code, out)
+	}
+	if code, out := exec("import-demo", full); code != 1 || !strings.Contains(out, "use repair") {
+		t.Fatalf("import-demo on full: %d\n%s", code, out)
+	}
+	if code, out := exec("import-demo", "--out", filepath.Join(dir, "imported.bin"), demo); code != 0 || !strings.Contains(out, "untouched demo save") {
+		t.Fatalf("import-demo: %d\n%s", code, out)
+	}
+	if code, out := exec("reference"); code != 0 || !strings.Contains(out, "initial pool 210 entries") {
+		t.Fatalf("reference: %d\n%s", code, out)
+	}
+	if code, out := exec("scan", "--root", dir); code != 1 || !strings.Contains(out, "no Clicky Islands save folders") {
+		t.Fatalf("scan: %d\n%s", code, out)
 	}
 }

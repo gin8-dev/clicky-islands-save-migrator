@@ -1,11 +1,8 @@
-// Package migrate contains the save migration logic.
-//
-// This file holds the v0.1 prototype algorithm, unchanged in behaviour. It finds keys by byte
-// pattern and needs a fresh full-game save as its reference. M1/M2 replace it with a structural
-// reader and an embedded reference (see docs/decisions.md); until then it is the reference
-// implementation that the golden tests pin down.
 package migrate
 
+// This file keeps the v0.1 prototype algorithm, unchanged except for renaming, as a test oracle.
+// It found keys by byte pattern and needed a fresh full-game save as reference. The tests check
+// that the structural engine makes exactly the same changes wherever the prototype applies.
 import (
 	"bytes"
 	"encoding/binary"
@@ -17,10 +14,9 @@ import (
 )
 
 const (
-	arrayHeader uint32 = 0x1001c // typed Array[String]
-	dictHeader  uint32 = 0x5001b // typed Dictionary[String, int]
-	// MaxSaveSize is the largest save file the tool accepts.
-	MaxSaveSize = 128 << 20
+	arrayHeader   uint32 = 0x1001c // typed Array[String]
+	dictHeader    uint32 = 0x5001b // typed Dictionary[String, int]
+	oracleMaxSize        = 128 << 20
 )
 
 type segment struct{ start, end int }
@@ -30,8 +26,8 @@ type status struct {
 	value int32
 }
 
-// Report summarises a migration.
-type Report struct {
+// oracleReport summarises a migration.
+type oracleReport struct {
 	Owned        int // artifacts owned (never changed)
 	PoolBefore   int // artifact pool entries before
 	PoolAfter    int // artifact pool entries after
@@ -40,8 +36,8 @@ type Report struct {
 	StatusAfter  int // achievement entries after
 }
 
-// Summary renders the report for humans.
-func (r Report) Summary() string {
+// summary renders the report for humans.
+func (r oracleReport) summary() string {
 	return fmt.Sprintf("Owned artifacts: %d (unchanged)\nArtifact pool entries: %d -> %d\nDistinct artifact IDs restored: %d\nAchievement entries: %d -> %d",
 		r.Owned, r.PoolBefore, r.PoolAfter, r.NewIDs, r.StatusBefore, r.StatusAfter)
 }
@@ -100,7 +96,7 @@ func key(b []byte, s string) (int, error) {
 }
 
 func checkRoot(b []byte) error {
-	if len(b) < 16 || len(b) > MaxSaveSize {
+	if len(b) < 16 || len(b) > oracleMaxSize {
 		return errors.New("unsupported save size")
 	}
 	if e := expect(b, 0, uint32(len(b)-4)); e != nil {
@@ -217,11 +213,11 @@ func encStatus(a []status) []byte {
 	return b
 }
 
-// Migrate repairs src using the fresh full-game save ref. It returns a nil output when nothing
+// oracleMigrate repairs src using the fresh full-game save ref. It returns a nil output when nothing
 // needs changing. src and ref are never modified.
-func Migrate(src, ref []byte, fixAchievements bool) ([]byte, Report, error) {
-	var r Report
-	fail := func(e error) ([]byte, Report, error) { return nil, r, e }
+func oracleMigrate(src, ref []byte, fixAchievements bool) ([]byte, oracleReport, error) {
+	var r oracleReport
+	fail := func(e error) ([]byte, oracleReport, error) { return nil, r, e }
 	if e := checkRoot(src); e != nil {
 		return fail(fmt.Errorf("source: %w", e))
 	}
@@ -301,7 +297,7 @@ func Migrate(src, ref []byte, fixAchievements bool) ([]byte, Report, error) {
 			}
 		}
 	}
-	r = Report{len(owned), len(pool), len(merged), len(added), len(st), len(ms)}
+	r = oracleReport{len(owned), len(pool), len(merged), len(added), len(st), len(ms)}
 	if len(merged) == len(pool) && len(ms) == len(st) {
 		return nil, r, nil
 	}
